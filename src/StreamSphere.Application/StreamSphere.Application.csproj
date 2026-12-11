@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <!--
+    FrameworkReference вместо NuGet-пакетов: даёт Microsoft.Extensions.*
+    (DependencyInjection, Configuration, Logging), необходимые для DependencyInjection.cs,
+    без установки пакетов — в макете архитектуры NuGet-зависимости не используются.
+    В реальном проекте здесь обычно PackageReference на
+    Microsoft.Extensions.DependencyInjection.Abstractions.
+  -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Зависимость только вглубь: Application → Domain. -->
+    <ProjectReference Include="..\StreamSphere.Domain\StreamSphere.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

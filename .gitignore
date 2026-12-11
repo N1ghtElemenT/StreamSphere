@@ -1,0 +1,95 @@
+# .NET / Visual Studio build output
+[Bb]in/
+[Oo]bj/
+[Oo]ut/
+artifacts/
+publish/
+*.publishproj
+
+# NuGet
+*.nupkg
+*.snupkg
+**/[Pp]ackages/*
+!**/[Pp]ackages/build/
+project.lock.json
+project.fragment.lock.json
+*.nuget.props
+*.nuget.targets
+
+# Visual Studio / VS Code / Rider
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.rsuser
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+*.ncrunch*
+_NCrunch_*
+*.ncrunchsolution
+*.cache
+*.dbmdl
+*.jfm
+
+# Test results / coverage
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+*.trx
+*.coverage
+*.coveragexml
+coverage*.json
+coverage*.xml
+coverage*.info
+BenchmarkDotNet.Artifacts/
+
+# Secrets — НИКОГДА не коммитить
+secrets.json
+**/secrets.json
+appsettings.*.local.json
+appsettings.Local.json
+*.local.json
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key
+*.pem
+user-secrets/
+
+# Локальные конфигурации с реальными ключами/паролями
+appsettings.Production.json
+appsettings.Staging.json
+nlog.config.local*
+
+# Загруженные пользовательские файлы (Storage: RootPath = uploads)
+uploads/
+media/
+wwwroot/uploads/
+**/wwwroot/uploads/*
+
+# Логи
+*.log
+logs/
+LogFiles/
+
+# Системные файлы
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+._*
+
+# Сборка / временные файлы
+*.tmp
+*.temp
+*.swp
+*~
+
+# Локальные документы
+*.docx
+*.doc
