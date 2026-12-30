@@ -34,12 +34,11 @@ public sealed class Subscription : Entity
             throw new DomainRuleException("Channel is required.");
         }
 
+        // Id и CreatedAtUtc задаёт базовый Entity (Guid.CreateVersion7).
         return new Subscription
         {
-            Id = Guid.NewGuid(),
             SubscriberId = subscriberId,
-            ChannelId = channelId,
-            CreatedAtUtc = DateTime.UtcNow
+            ChannelId = channelId
         };
     }
 

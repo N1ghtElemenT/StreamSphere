@@ -18,7 +18,8 @@ public sealed class Comment : Entity
 
     public string Text { get; private set; } = string.Empty;
 
-    public DateTime EditedAtUtc { get; private set; }
+    // Время последнего редактирования: default, пока Edit() ни разу не вызывался.
+    public DateTime UpdatedAtUtc { get; private set; }
 
     private Comment()
     {
@@ -36,13 +37,12 @@ public sealed class Comment : Entity
             throw new DomainRuleException("Comment author is required.");
         }
 
+        // Id и CreatedAtUtc задаёт базовый Entity (Guid.CreateVersion7).
         return new Comment
         {
-            Id = Guid.NewGuid(),
             VideoId = videoId,
             AuthorId = authorId,
-            Text = NormalizeText(text),
-            CreatedAtUtc = DateTime.UtcNow
+            Text = NormalizeText(text)
         };
     }
 
@@ -57,7 +57,7 @@ public sealed class Comment : Entity
         }
 
         Text = NormalizeText(newText);
-        EditedAtUtc = DateTime.UtcNow;
+        UpdatedAtUtc = DateTime.UtcNow;
     }
 
     // Удаление: автор — всегда, модератор/админ — по правилам платформы.

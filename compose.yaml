@@ -1,0 +1,32 @@
+# PostgreSQL для локальной разработки StreamSphere.
+# Запуск:  docker compose up -d
+# Остановка: docker compose down   (данные сохраняются в volume)
+#
+# Переменные берутся из файла .env (см. .env.example) или из дефолтов ниже —
+# для dev достаточно дефолтов, пароль postgres/postgres НЕ является секретом.
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: streamsphere-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-streamsphere}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      # Наружу — только если нужно подключиться с хоста (psql, DBeaver).
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Данные переживают пересоздание контейнера.
+      - streamsphere-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # pg_isready отвечает, когда сервер принимает подключения —
+      # compose пометит сервис healthy только после полной инициализации.
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-streamsphere}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  streamsphere-postgres-data:

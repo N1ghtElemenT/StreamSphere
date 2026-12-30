@@ -14,12 +14,12 @@ namespace StreamSphere.Domain.Playlists;
 // и НЕ пишет сам if (дубликат) — иначе правило разъехалось бы по двум слоям.
 public sealed class Playlist : Entity
 {
-    public const int NameMaxLength = 100;
+    public const int TitleMaxLength = 100;
     public const int MaxItems = 500;
 
     public Guid OwnerId { get; private set; }
 
-    public string Name { get; private set; } = string.Empty;
+    public string Title { get; private set; } = string.Empty;
 
     public string? Description { get; private set; }
 
@@ -34,26 +34,25 @@ public sealed class Playlist : Entity
     {
     }
 
-    public static Playlist Create(Guid ownerId, string name, string? description)
+    public static Playlist Create(Guid ownerId, string title, string? description)
     {
         if (ownerId == Guid.Empty)
         {
             throw new DomainRuleException("Playlist owner is required.");
         }
 
+        // Id и CreatedAtUtc задаёт базовый Entity (Guid.CreateVersion7).
         return new Playlist
         {
-            Id = Guid.NewGuid(),
             OwnerId = ownerId,
-            Name = NormalizeName(name),
-            Description = description?.Trim(),
-            CreatedAtUtc = DateTime.UtcNow
+            Title = NormalizeTitle(title),
+            Description = description?.Trim()
         };
     }
 
-    public void Rename(string newName)
+    public void Rename(string newTitle)
     {
-        Name = NormalizeName(newName);
+        Title = NormalizeTitle(newTitle);
     }
 
     // Добавление видео: здесь живут оба правила продукта —
@@ -99,22 +98,69 @@ public sealed class Playlist : Entity
         }
     }
 
+    // Новое упорядочивание: клиент присылает полный список ID в желаемом
+    // порядке. Правила агрегата: состав плейлиста не меняется (те же видео,
+    // без дубликатов и «чужих» ID) — меняется только позиция Order.
+    // Нарушение -> DomainRuleException -> HTTP 409.
+    public void Reorder(IReadOnlyList<Guid> orderedVideoIds)
+    {
+        if (orderedVideoIds is null)
+        {
+            throw new DomainRuleException("Reorder list is required.");
+        }
+
+        if (orderedVideoIds.Count != _items.Count)
+        {
+            throw new DomainRuleException(
+                $"Reorder list must contain exactly the { _items.Count } video(s) of the playlist.");
+        }
+
+        if (orderedVideoIds.Distinct().Count() != orderedVideoIds.Count)
+        {
+            throw new DomainRuleException("Reorder list must not contain duplicates.");
+        }
+
+        // Пересобираем коллекцию в новом порядке: и позиции Order, и порядок
+        // самого списка _items должны совпадать — иначе RemoveVideo после
+        // Reorder пересчитал бы позиции не в том порядке.
+        var reordered = new List<PlaylistItem>(_items.Count);
+
+        foreach (var videoId in orderedVideoIds)
+        {
+            var item = _items.FirstOrDefault(i => i.VideoId == videoId);
+            if (item is null)
+            {
+                throw new DomainRuleException("Reorder list contains a video that is not in the playlist.");
+            }
+
+            reordered.Add(item);
+        }
+
+        _items.Clear();
+        _items.AddRange(reordered);
+
+        for (var i = 0; i < _items.Count; i++)
+        {
+            _items[i].MoveTo(i + 1);
+        }
+    }
+
     public bool Contains(Guid videoId) => _items.Any(i => i.VideoId == videoId);
 
     public int Count => _items.Count;
 
-    private static string NormalizeName(string? name)
+    private static string NormalizeTitle(string? title)
     {
-        var trimmed = name?.Trim() ?? string.Empty;
+        var trimmed = title?.Trim() ?? string.Empty;
 
         if (trimmed.Length == 0)
         {
-            throw new DomainRuleException("Playlist name is required.");
+            throw new DomainRuleException("Playlist title is required.");
         }
 
-        if (trimmed.Length > NameMaxLength)
+        if (trimmed.Length > TitleMaxLength)
         {
-            throw new DomainRuleException($"Playlist name must be {NameMaxLength} characters or fewer.");
+            throw new DomainRuleException($"Playlist title must be {TitleMaxLength} characters or fewer.");
         }
 
         return trimmed;

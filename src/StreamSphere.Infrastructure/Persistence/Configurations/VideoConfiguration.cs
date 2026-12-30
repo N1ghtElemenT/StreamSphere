@@ -1,43 +1,72 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using StreamSphere.Domain.Channels;
 using StreamSphere.Domain.Videos;
+using StreamSphere.Domain.Shared.ValueObjects;
 
 namespace StreamSphere.Infrastructure.Persistence.Configurations;
 
-// Правило отображения сущности Video на таблицу и столбцы БД.
-// Находится в Infrastructure, потому что это деталь конкретной СУБД/ORM:
-// доменное понятие Video не должно знать про таблицы и индексы.
-//
-// МАКЕТ: EF Core не установлен. При подключении класс станет:
-//   internal sealed class VideoConfiguration : IEntityTypeConfiguration<Video>
-//   {
-//       public void Configure(EntityTypeBuilder<Video> builder)
-//       {
-//           builder.HasKey(x => x.Id);
-//
-//           // Value Object VideoTitle хранится строкой: конвертер описывает,
-//           // как превратить тип домена в колонку и обратно (см. VideoTitle).
-//           builder.Property(x => x.Title)
-//                  .HasConversion(t => t.Value, v => Shared.ValueObjects.VideoTitle.Create(v))
-//                  .HasMaxLength(Shared.ValueObjects.VideoTitle.MaxLength)
-//                  .IsRequired();
-//
-//           builder.Property(x => x.StorageKey).HasMaxLength(500).IsRequired();
-//           builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
-//           builder.Property(x => x.Visibility).HasConversion<string>().HasMaxLength(16);
-//
-//           builder.HasIndex(x => new { x.ChannelId, x.CreatedAtUtc }); // лента канала
-//           builder.HasIndex(x => x.Status);                            // очереди модерации
-//
-//           builder.HasOne<Channel>().WithMany()
-//               .HasForeignKey(x => x.ChannelId)
-//               .OnDelete(DeleteBehavior.Restrict); // не удалять канал вместе с видео молча
-//       }
-//   }
-// Конфигурации подключаются автоматически через ApplyConfigurationsFromAssembly
-// в AppDbContext.OnModelCreating (см. AppDbContext.cs).
+// Mapping Video -> таблица videos.
 //
 // ПРАВИЛО РАЗМЕЩЕНИЯ: длина колонки, индекс, FK-поведение — про БД, а не про
 // предметную область, поэтому здесь; «что такое Video и когда его можно
 // опубликовать» — в Domain/Videos/Video.cs.
-internal sealed class VideoConfiguration
+//
+// Value Object VideoTitle хранится строкой: конвертер описывает, как превратить
+// тип домена в колонку и обратно (см. VideoTitle). Запросы по заголовку в SQL
+// выполняются через приведение к string — см. VideoRepository.SearchAsync.
+internal sealed class VideoConfiguration : IEntityTypeConfiguration<Video>
 {
+    public void Configure(EntityTypeBuilder<Video> builder)
+    {
+        builder.ToTable("videos");
+
+        builder.HasKey(v => v.Id);
+
+        builder.Property(v => v.Title)
+            .HasConversion(t => t.Value, s => VideoTitle.Create(s))
+            .HasMaxLength(VideoTitle.MaxLength)
+            .IsRequired();
+
+        builder.Property(v => v.Description)
+            .HasMaxLength(5000);
+
+        // В БД — только ссылка на объект в хранилище, сам файл никогда не попадает
+        // в PostgreSQL (см. UploadVideoHandler / IVideoStorage).
+        builder.Property(v => v.StorageKey)
+            .HasMaxLength(500)
+            .IsRequired();
+
+        builder.Property(v => v.Duration)
+            .IsRequired();
+
+        // Статусы и видимость храним строками: читаемый SQL, значения enum
+        // не «замораживаются» числами (реордenum не ломает данные).
+        builder.Property(v => v.Status)
+            .HasConversion<string>()
+            .HasMaxLength(32);
+
+        builder.Property(v => v.Visibility)
+            .HasConversion<string>()
+            .HasMaxLength(16);
+
+        builder.Property(v => v.RejectionReason)
+            .HasMaxLength(500);
+
+        builder.Property(v => v.BlockReason)
+            .HasMaxLength(500);
+
+        // --- Внешние ключи ---
+        // Restrict: канал нельзя удалить «молча» вместе с его видео —
+        // сначала явное решение о судьбе контента.
+        builder.HasOne(v => v.Channel)
+            .WithMany()
+            .HasForeignKey(v => v.ChannelId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // --- Индексы под частые выборки ---
+        builder.HasIndex(v => new { v.ChannelId, v.CreatedAtUtc }); // лента канала
+        builder.HasIndex(v => v.Status);                            // очередь модерации
+        builder.HasIndex(v => v.CreatedAtUtc);                      // сортировка каталога
+    }
 }

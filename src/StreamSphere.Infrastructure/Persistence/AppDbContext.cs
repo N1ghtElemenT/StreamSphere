@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using StreamSphere.Application.Abstractions.Persistence;
 using StreamSphere.Domain.Channels;
 using StreamSphere.Domain.Comments;
@@ -18,47 +19,46 @@ namespace StreamSphere.Infrastructure.Persistence;
 //   AppDbContext -> DbContext.SaveChangesAsync            «одна транзакция SQL»
 //   Repository   -> db.Videos.AddAsync / SingleOrDefault  «какие строки затронуты»
 //
-// МАКЕТ: пакет EF Core не устанавливается, поэтому класс пока не наследует
-// DbContext. При подключении EF Core (пакеты — только в Infrastructure!)
-// класс станет:
-//
-//   public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
-//       : DbContext(options), IUnitOfWork
-//   {
-//       public DbSet<Video> Videos => Set<Video>();
-//       public DbSet<Channel> Channels => Set<Channel>();
-//       public DbSet<User> Users => Set<User>();
-//       public DbSet<Comment> Comments => Set<Comment>();
-//       public DbSet<Playlist> Playlists => Set<Playlist>();
-//       public DbSet<Subscription> Subscriptions => Set<Subscription>();
-//
-//       protected override void OnModelCreating(ModelBuilder modelBuilder)
-//       {
-//           base.OnModelCreating(modelBuilder);
-//           // Подключает ВСЕ IEntityTypeConfiguration<T> из этой сборки
-//           // (файлы в Configurations/) — конфигурации не нужно перечислять руками.
-//           modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
-//       }
-//
-//       public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-//       {
-//           // Точка расширения: здесь собираются доменные события сущностей
-//           // (VideoPublished и др.) и применяются аудит-поля (UpdatedAtUtc).
-//           return base.SaveChangesAsync(cancellationToken);
-//       }
-//   }
+// Маппинг сущностей на таблицы — в Configurations/ (IEntityTypeConfiguration<T>):
+// ApplyConfigurationsFromAssembly подключает ВСЕ конфигурации этой сборки,
+// новые файлы регистрировать руками не нужно.
 //
 // Регистрация в DI (Infrastructure/DependencyInjection.cs):
 //   services.AddDbContext<AppDbContext>(o => o.UseNpgsql(configuration.GetConnectionString("Main")));
 // ============================================================================
-public sealed class AppDbContext : IUnitOfWork
+// internal sealed: Api не знает о типе напрямую (работает через порты и DI),
+// а миграции EF генерируются в той же сборке — доступ internal достаточен.
+internal sealed class AppDbContext(DbContextOptions<AppDbContext> options)
+    : DbContext(options), IUnitOfWork
 {
-    public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public DbSet<Video> Videos => Set<Video>();
+
+    public DbSet<Channel> Channels => Set<Channel>();
+
+    public DbSet<User> Users => Set<User>();
+
+    public DbSet<Comment> Comments => Set<Comment>();
+
+    public DbSet<Playlist> Playlists => Set<Playlist>();
+
+    public DbSet<PlaylistItem> PlaylistItems => Set<PlaylistItem>();
+
+    public DbSet<Subscription> Subscriptions => Set<Subscription>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // МАКЕТ: после подключения EF Core делегируется в DbContext.SaveChangesAsync.
-        // Именно здесь отслеживаемые сущности превращаются в INSERT/UPDATE/DELETE,
-        // а несколько изменений фиксируются ОДНОЙ транзакцией.
-        throw new NotImplementedException(
-            "SaveChangesAsync заработает после подключения EF Core (см. DependencyInjection.AddInfrastructure).");
+        base.OnModelCreating(modelBuilder);
+
+        // Подключает ВСЕ IEntityTypeConfiguration<T> из этой сборки
+        // (файлы в Configurations/) — конфигурации не нужно перечислять руками.
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        // Точка расширения: здесь собираются доменные события сущностей
+        // (VideoPublished и др.) и применяются аудит-поля (UpdatedAtUtc),
+        // если понадобятся. Сейчас — прямая фиксация изменений.
+        return base.SaveChangesAsync(cancellationToken);
     }
 }

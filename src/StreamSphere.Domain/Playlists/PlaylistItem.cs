@@ -13,32 +13,33 @@ public sealed class PlaylistItem : Entity
 
     public Guid VideoId { get; private set; }
 
-    // Порядок внутри плейлиста: 1-based позиция, назначается при добавлении.
-    public int Position { get; private set; }
+    // Порядок внутри плейлиста: 1-based позиция, назначается при добавлении
+    // и при Reorder. Название Order подчёркивает суть («порядок»), а не
+    // «абстрактную позицию»: именно порядок пользователь и меняет.
+    public int Order { get; private set; }
 
     private PlaylistItem()
     {
     }
 
-    internal static PlaylistItem Create(Guid playlistId, Guid videoId, int position)
+    internal static PlaylistItem Create(Guid playlistId, Guid videoId, int order)
     {
+        // Id и CreatedAtUtc задаёт базовый Entity (Guid.CreateVersion7).
         return new PlaylistItem
         {
-            Id = Guid.NewGuid(),
             PlaylistId = playlistId,
             VideoId = videoId,
-            Position = position,
-            CreatedAtUtc = DateTime.UtcNow
+            Order = order
         };
     }
 
-    internal void MoveTo(int newPosition)
+    internal void MoveTo(int newOrder)
     {
-        if (newPosition < 1)
+        if (newOrder < 1)
         {
-            throw new DomainRuleException("Playlist position must be positive.");
+            throw new DomainRuleException("Playlist order must be positive.");
         }
 
-        Position = newPosition;
+        Order = newOrder;
     }
 }
