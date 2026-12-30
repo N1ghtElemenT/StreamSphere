@@ -33,14 +33,13 @@ public sealed class Channel : Entity
             throw new DomainRuleException("Channel owner is required.");
         }
 
+        // Id и CreatedAtUtc задаёт базовый Entity (Guid.CreateVersion7).
         return new Channel
         {
-            Id = Guid.NewGuid(),
             OwnerId = ownerId,
             Name = NormalizeName(name),
             Description = NormalizeDescription(description),
-            SubscriberCount = 0,
-            CreatedAtUtc = DateTime.UtcNow
+            SubscriberCount = 0
         };
     }
 

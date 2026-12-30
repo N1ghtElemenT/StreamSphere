@@ -35,13 +35,12 @@ public sealed class User : Entity
             throw new DomainRuleException("Email is required.");
         }
 
+        // Id и CreatedAtUtc задаёт базовый Entity (Guid.CreateVersion7).
         return new User
         {
-            Id = Guid.NewGuid(),
             Email = email,
             DisplayName = NormalizeDisplayName(displayName),
-            Role = role,
-            CreatedAtUtc = DateTime.UtcNow
+            Role = role
         };
     }
 
