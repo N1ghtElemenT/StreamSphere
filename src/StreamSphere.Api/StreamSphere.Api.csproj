@@ -16,4 +16,15 @@
     <ProjectReference Include="..\StreamSphere.Infrastructure\StreamSphere.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!--
+      Design-time сервисы EF Core нужны startup-проекту: именно из него
+      запускаются `dotnet ef migrations add/update` (см. README.md).
+    -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
 </Project>

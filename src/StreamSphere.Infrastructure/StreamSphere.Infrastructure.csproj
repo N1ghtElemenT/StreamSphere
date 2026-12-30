@@ -9,10 +9,23 @@
   <!--
     FrameworkReference даёт ASP.NET Core и Microsoft.Extensions.*
     (IHttpContextAccessor, IConfiguration, ILogger) для адаптеров без NuGet-пакетов.
-    Здесь же будут добавлены пакеты EF Core/Npgsql/S3-SDK, когда начнётся реальная реализация.
+    Пакеты EF Core/Npgsql — здесь, во внешнем слое: Domain и Application
+    о них не знают (правило чистой архитектуры).
   -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ORM и провайдер PostgreSQL: сессия работы с БД, конфигурации, миграции. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <!-- Design-time сервисы (dotnet ef migrations ...). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
   </ItemGroup>
 
   <ItemGroup>

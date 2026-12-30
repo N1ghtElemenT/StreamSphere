@@ -11,15 +11,17 @@ namespace StreamSphere.Api.ExceptionHandlers;
 // try/catch ради HTTP-статусов. Знание об исключениях Domain/Application
 // здесь допустимо: Api — внешний слой, ему можно знать о внутренних типах.
 //
-// ГДЕ НАХОДЯТСЯ ОСТАЛЬНЫЕ СТАТУСЫ:
-//   400 -> ValidationException (здесь) / Result.Failure (ResultExtensions)
-//   401 -> Result.Unauthorized (ResultExtensions) либо аутентификация
-//          (UseAuthentication с [Authorize], когда JWT-схема подключена)
-//   403 -> Result.Forbidden / авторизация   (ResultExtensions / UseAuthorization)
-//   404 -> Result.NotFound                   (ResultExtensions)
-//   409 -> DomainRuleException (здесь) / Result.Conflict (ResultExtensions)
-//   429 -> UseRateLimiter (встроенный)
-//   500 -> всё прочее (здесь) — стек-трейс не раскрывается наружу
+// СООТВЕТСТВИЕ СТАТУСОВ (одна таблица на весь проект):
+//   ValidationException     -> 400  (невалидные входные данные + список errors)
+//   ForbiddenException      -> 403  (вход есть, прав нет)
+//   NotFoundException       -> 404  (ресурса нет)
+//   DomainRuleException     -> 409  (нарушено бизнес-правило Domain)
+//   ConflictException       -> 409  (конфликт состояния на уровне сценария)
+//   прочее                 -> 500  (traceId, БЕЗ стек-трейса наружу)
+// Остальные статусы назначают НЕ исключения:
+//   401 -> Result.Unauthorized (ResultExtensions) либо аутентификация;
+//   404/403/409 по Result     -> ResultExtensions;
+//   429 -> UseRateLimiter (встроенный).
 public sealed class GlobalExceptionHandler : IExceptionHandler
 {
     private readonly ILogger<GlobalExceptionHandler> _logger;
@@ -41,13 +43,14 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             return true;
         }
 
-        // Статус по типу исключения:
-        // валидация -> 400, нарушение доменного правила -> 409,
-        // неожиданная ошибка -> 500 без раскрытия деталей наружу.
+        // Статус по типу исключения (см. таблицу в шапке файла).
         var (statusCode, title) = exception switch
         {
             ValidationException => (StatusCodes.Status400BadRequest, "Validation failed"),
+            ForbiddenException => (StatusCodes.Status403Forbidden, "Access denied"),
+            NotFoundException => (StatusCodes.Status404NotFound, "Resource not found"),
             DomainRuleException => (StatusCodes.Status409Conflict, "Domain rule violated"),
+            ConflictException => (StatusCodes.Status409Conflict, "Conflict"),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred")
         };
 
@@ -69,6 +72,14 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             Title = title,
             Instance = httpContext.Request.Path
         };
+
+        // Сообщения исключений Domain/Application написаны для пользователей
+        // сценария и не содержат деталей реализации — их можно отдавать.
+        // Стек-трейс НИКОГДА не попадает в ответ (ни здесь, ни в Detail).
+        if (statusCode != StatusCodes.Status500InternalServerError)
+        {
+            problem.Detail = exception.Message;
+        }
 
         if (exception is ValidationException validationException)
         {

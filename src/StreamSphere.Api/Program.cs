@@ -27,6 +27,11 @@ builder.Services.AddApiServices(builder.Configuration);
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
+// Health checks: базовый эндпоинт /health (200 Healthy / 500 Unhealthy).
+// Проверка БД не вешается намеренно: /health отражает состояние ПРОЦЕССА API,
+// доступность PostgreSQL смотрят средствами compose (healthcheck pg_isready).
+builder.Services.AddHealthChecks();
+
 var app = builder.Build();
 
 // ============================================================================
@@ -60,6 +65,10 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapControllers();
+
+// Health check endpoint: используется compose/оркестраторами и разработчиком
+// для быстрой проверки, что процесс API жив и принимает запросы.
+app.MapHealthChecks("/health");
 
 // SignalR: Hub — транспортный слой чата, логика — в Application
 // (см. Api/Hubs/ChatHub.cs и Features/Chat).

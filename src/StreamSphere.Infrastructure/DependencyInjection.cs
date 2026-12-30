@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using StreamSphere.Application.Abstractions.Ai;
@@ -39,12 +40,16 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         // --- Persistence (EF Core + PostgreSQL) ---
-        // После подключения пакетов EF Core здесь появится:
-        //   services.AddDbContext<AppDbContext>(options =>
-        //       options.UseNpgsql(configuration.GetConnectionString("Main")));
-        // Сейчас DbContext регистрируется как scoped-заглушка.
-        // Подключение пакетов и полный пример — docs/persistence-and-ef-core.md.
-        services.AddScoped<AppDbContext>();
+        // Одна сессия DbContext на HTTP-запрос (Scoped): все репозитории
+        // одного запроса делят её и, значит, одну транзакцию при SaveChanges.
+        // Строка подключения — из appsettings/переменных окружения
+        // (ConnectionStrings__Main); секреты здесь не хранятся.
+        var connectionString = configuration.GetConnectionString("Main")
+            ?? throw new InvalidOperationException(
+                "Connection string 'Main' is not configured. Set ConnectionStrings__Main or appsettings value.");
+
+        services.AddDbContext<AppDbContext>(options =>
+            options.UseNpgsql(connectionString));
 
         // AppDbContext реализует IUnitOfWork: одна точка фиксации изменений.
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AppDbContext>());
